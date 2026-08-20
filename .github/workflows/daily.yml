@@ -1,0 +1,56 @@
+name: Bellhaven CRM sync
+
+# Runs the read-only half of the pipeline every morning. It scrapes the site,
+# reads the CRM and refreshes the review queue. It never writes to the CRM --
+# applying a change requires a human approving it in the review app, which is
+# what keeps "nothing writes without approval" true on a schedule too.
+
+on:
+  schedule:
+    - cron: '0 11 * * *'   # 07:00 America/New_York (EDT); 06:00 during EST
+  workflow_dispatch:
+
+jobs:
+  propose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - run: pip install -r requirements.txt
+
+      # The ledger carries the decisions already made, so restoring it is what
+      # stops the run from re-proposing anything a reviewer has settled.
+      - name: Restore proposal ledger
+        uses: actions/cache/restore@v4
+        with:
+          path: data/state.sqlite
+          key: bellhaven-ledger-${{ github.run_id }}
+          restore-keys: bellhaven-ledger-
+
+      - name: Refresh the review queue
+        env:
+          CRM_TOKEN: ${{ secrets.CRM_TOKEN }}
+        run: python -m pipeline.propose
+
+      - name: Verify matching against the known edge cases
+        env:
+          CRM_TOKEN: ${{ secrets.CRM_TOKEN }}
+        run: python verify.py
+
+      - name: Save proposal ledger
+        uses: actions/cache/save@v4
+        with:
+          path: data/state.sqlite
+          key: bellhaven-ledger-${{ github.run_id }}
+
+      - name: Publish the queue for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-queue
+          path: |
+            data/state.sqlite
+            data/locations.json

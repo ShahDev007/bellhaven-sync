@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block body %}
+
+<div class="tabs">
+  {% for s in ['pending', 'approved', 'rejected', 'failed', 'stale', 'all'] %}
+    <a href="{{ url_for('queue', status=s) }}" class="{{ 'on' if status == s }}">
+      {{ s }}{% if counts.get(s) %} ({{ counts[s] }}){% endif %}
+    </a>
+  {% endfor %}
+</div>
+
+{% if not grouped %}
+  <div class="card"><div class="empty">
+    Nothing {{ status }}.
+    {% if status == 'pending' %}<br><br>Run <code>python -m pipeline.propose</code> to refresh the queue.{% endif %}
+  </div></div>
+{% endif %}
+
+{% for group in grouped %}
+<div class="card">
+  <h2>
+    <span>{{ group.label }} <span class="chip">{{ group.proposals|length }}</span></span>
+    {% if group.bulk_safe %}
+      <form class="inline" method="post" action="{{ url_for('approve_type', kind=group.type) }}"
+            onsubmit="return confirm('Approve all {{ group.proposals|length }} {{ group.label|lower }} proposals? This writes to the CRM.')">
+        <button class="btn approve" type="submit">Approve all {{ group.proposals|length }}</button>
+      </form>
+    {% endif %}
+  </h2>
+  <div class="blurb">{{ group.blurb }}</div>
+
+  {% for p in group.proposals %}
+  <div class="row">
+    <div>
+      <a href="{{ url_for('proposal', key=p.key) }}">{{ p.title }}</a>
+      <div class="meta">
+        {% if p.evidence.score %}<span class="chip">score {{ p.evidence.score }}</span>{% endif %}
+        {% for s in p.evidence.signals %}<span class="chip">{{ s }}</span>{% endfor %}
+        {% if p.evidence.veto %}<span class="chip warn">{{ p.evidence.veto }}</span>{% endif %}
+        {% if p.evidence.sop %}<span class="chip warn">SOP: {{ p.evidence.sop.verdict }}</span>{% endif %}
+        {% if p.status != 'pending' %}<span class="chip {{ 'good' if p.status == 'approved' else 'bad' }}">{{ p.status }}</span>{% endif %}
+      </div>
+    </div>
+    {% if p.status == 'pending' %}
+    <div style="white-space:nowrap">
+      <form class="inline" method="post" action="{{ url_for('approve', key=p.key) }}">
+        <input type="hidden" name="next" value="{{ url_for('queue', status=status) }}">
+        <button class="btn approve" type="submit">Approve</button>
+      </form>
+      <form class="inline" method="post" action="{{ url_for('reject', key=p.key) }}">
+        <input type="hidden" name="next" value="{{ url_for('queue', status=status) }}">
+        <button class="btn reject" type="submit">Reject</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endfor %}
+
+{% endblock %}

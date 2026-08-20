@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block title %}{{ p.title }}{% endblock %}
+{% block body %}
+
+<p style="margin-top:0"><a href="{{ url_for('queue') }}" style="color:#6b7280;text-decoration:none">&larr; back to queue</a></p>
+
+<div class="card">
+  <h2>
+    <span>{{ p.title }}</span>
+    <span class="chip">{{ p.label }}</span>
+  </h2>
+
+  {% if p.status != 'pending' %}
+    <div class="banner {{ p.status }}">
+      <strong>{{ p.status }}</strong>
+      {% if p.decided_at %} &middot; {{ p.decided_at }}{% endif %}
+      {% if p.decision_note %}<br>{{ p.decision_note }}{% endif %}
+    </div>
+  {% endif %}
+
+  <div class="blurb">{{ blurb }}</div>
+
+  {% if p.evidence.reasoning %}
+    <div style="padding:14px 18px;border-bottom:1px solid var(--line)">
+      <h3>Why this was proposed</h3>{{ p.evidence.reasoning }}
+      {% if p.evidence.ambiguous_reason %}<br><br><em>{{ p.evidence.ambiguous_reason }}</em>{% endif %}
+    </div>
+  {% endif %}
+
+  {% if p.evidence.sop %}
+  <div class="sop">
+    <strong>Billing SOP check</strong><br>
+    Rule: {{ p.evidence.sop.rule }}<br>
+    Lifetime revenue {{ p.evidence.sop.lifetime_revenue | money }} &middot;
+    Outstanding AR {{ p.evidence.sop.outstanding_ar | money }}<br>
+    <strong>Verdict:</strong> {{ p.evidence.sop.verdict }}
+  </div>
+  {% endif %}
+
+  <div class="grid2">
+    <div>
+      <h3>Website (source of truth)</h3>
+      {% if p.evidence.site %}
+        <strong>{{ p.evidence.site.name }}</strong><br>
+        {{ p.evidence.site.address }}<br>
+        <div class="meta">
+          {% for c in p.evidence.site.care_offerings %}<span class="chip">{{ c }}</span>{% endfor %}
+        </div>
+        <div class="meta">
+          {{ p.evidence.site.phone }}
+          {% if p.evidence.site.administrator %} &middot; Admin: {{ p.evidence.site.administrator }}{% endif %}
+        </div>
+        <div class="meta"><a href="{{ p.evidence.site.url }}" target="_blank">{{ p.evidence.site.url }}</a></div>
+      {% else %}
+        <span class="meta">Not listed on the Bellhaven website.</span>
+      {% endif %}
+    </div>
+    <div>
+      <h3>CRM today</h3>
+      {% set cur = p.evidence.current %}
+      {% if cur %}
+        <strong>{{ cur.name }}</strong> <span class="meta">{{ cur.account_id }}</span><br>
+        {{ cur.address }}<br>
+        <div class="meta">
+          Parent: {{ cur.parent_name }} &middot; {{ cur.care_type or 'no care type' }} &middot; {{ cur.status }}
+        </div>
+        <div class="meta">
+          Lifetime revenue {{ cur.lifetime_revenue | money }} &middot;
+          Outstanding AR {{ cur.outstanding_ar | money }}
+        </div>
+      {% else %}
+        <span class="meta">No CRM account exists for this location.</span>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if p.evidence.changes %}
+<div class="card">
+  <h2>Field changes</h2>
+  <table>
+    <tr><th>Field</th><th>Current</th><th>Proposed</th></tr>
+    {% for c in p.evidence.changes %}
+    <tr>
+      <td><code>{{ c.field }}</code></td>
+      <td class="from">{{ c.from if c.from not in (None, '') else '(empty)' }}</td>
+      <td class="to">{{ c.to }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+{% if p.evidence.survivor %}
+<div class="card">
+  <h2>Duplicate resolution</h2>
+  <div style="padding:14px 18px;border-bottom:1px solid var(--line)">
+    <strong>Survivor:</strong> {{ p.evidence.survivor.name }}
+    <span class="meta">{{ p.evidence.survivor.account_id }}</span><br>
+    <span class="meta">{{ p.evidence.survivor_reason }}</span>
+  </div>
+  {% if p.evidence.cluster %}
+  <table>
+    <tr><th>Account</th><th>Address</th><th>Parent</th><th>Revenue</th><th>AR</th><th></th></tr>
+    {% for m in p.evidence.cluster %}
+    <tr>
+      <td>{{ m.name }}<div class="meta">{{ m.account_id }}</div></td>
+      <td>{{ m.address }}</td>
+      <td>{{ m.parent_name }}</td>
+      <td>{{ m.lifetime_revenue | money }}</td>
+      <td>{{ m.outstanding_ar | money }}</td>
+      <td>
+        {% if m.account_id == p.evidence.survivor.account_id %}
+          <span class="chip good">survives</span>
+        {% elif m.account_id == p.account_id %}
+          <span class="chip bad">this one</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if p.evidence.same_address_accounts %}
+<div class="card">
+  <h2>Other accounts at this address</h2>
+  <table>
+    <tr><th>Account</th><th>Parent</th><th>Status</th></tr>
+    {% for m in p.evidence.same_address_accounts %}
+    <tr><td>{{ m.name }}<div class="meta">{{ m.account_id }}</div></td>
+        <td>{{ m.parent_name }}</td><td>{{ m.status }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+{% if p.evidence.rejected_candidates %}
+<div class="card">
+  <h2>Candidates considered and rejected</h2>
+  <table>
+    <tr><th>Account</th><th>Address</th><th>Parent</th><th>Score</th><th>Why not</th></tr>
+    {% for c in p.evidence.rejected_candidates %}
+    <tr>
+      <td>{{ c.name }}<div class="meta">{{ c.account_id }}</div></td>
+      <td>{{ c.address }}</td>
+      <td>{{ c.parent }}</td>
+      <td>{{ c.score }}</td>
+      <td>{{ c.why_lost }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+{% if p.evidence.about_page %}
+<div class="card">
+  <h2>Corroborating evidence &middot; company About page</h2>
+  <div style="padding:14px 18px;font-size:13.5px;color:#4b5563">{{ p.evidence.about_page }}</div>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Exact API calls this approval will make</h2>
+  <div style="padding:14px 18px">
+    {% for call in p.calls %}
+      <div style="margin-bottom:10px">
+        <code><strong>{{ call.method }}</strong> {{ call.path }}</code>
+        <pre>{{ call.body | pretty }}</pre>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+{% if p.result %}
+<div class="card">
+  <h2>Result</h2>
+  <div style="padding:14px 18px"><pre>{{ p.result | pretty }}</pre></div>
+</div>
+{% endif %}
+
+{% if p.status == 'pending' %}
+<div class="card">
+  <h2>Decision</h2>
+  <div style="padding:14px 18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <form class="inline" method="post" action="{{ url_for('approve', key=p.key) }}">
+      <input type="hidden" name="next" value="{{ url_for('proposal', key=p.key) }}">
+      <button class="btn approve" type="submit">Approve &amp; write to CRM</button>
+    </form>
+    <form class="inline" method="post" action="{{ url_for('reject', key=p.key) }}">
+      <input type="hidden" name="next" value="{{ url_for('proposal', key=p.key) }}">
+      <input name="note" placeholder="reason (optional)"
+             style="padding:6px 10px;border:1px solid var(--line);border-radius:6px;width:240px">
+      <button class="btn reject" type="submit">Reject</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
