@@ -22,6 +22,20 @@ jobs:
 
       - run: pip install -r requirements.txt
 
+      # Fail here with an actionable message rather than 40 lines into a
+      # traceback. The token lives in repo secrets, not in the source.
+      - name: Check the CRM token is configured
+        env:
+          CRM_TOKEN: ${{ secrets.CRM_TOKEN }}
+        run: |
+          if [ -z "$CRM_TOKEN" ]; then
+            echo "::error::Repository secret CRM_TOKEN is not set."
+            echo "Add it at Settings -> Secrets and variables -> Actions -> New repository secret."
+            echo "Name: CRM_TOKEN   Value: your bh_... assessment token"
+            exit 1
+          fi
+          echo "CRM_TOKEN is present (${#CRM_TOKEN} chars)."
+
       # The ledger carries the decisions already made, so restoring it is what
       # stops the run from re-proposing anything a reviewer has settled.
       - name: Restore proposal ledger
